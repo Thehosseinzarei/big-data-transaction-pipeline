@@ -63,6 +63,16 @@ output/
 └── run_summary.json       # data-quality report for the run
 ```
 
+## Tests
+
+```bash
+python -m unittest discover -s tests
+```
+
+Covers amount parsing (including formatted text like `€1,234.56` and
+`1.234,56`), every rejection reason in `clean_chunk`, de-duplication
+across chunk boundaries, and the monthly report totals.
+
 ## Tech
 
 Python 3 · pandas · NumPy · SQLite (SQL aggregation) · matplotlib
@@ -74,7 +84,7 @@ reporting specialist with 12+ years of financial-services data
 experience, now MSc Computer Science student at the University of
 Eastern Finland, Joensuu.
 [Portfolio](https://thehosseinzarei.github.io/) ·
-[LinkedIn](https://www.linkedin.com/in/hosseinzareikaryani/)
+[LinkedIn](https://www.linkedin.com/in/thehosseinzarei/)
 
 ## License
 

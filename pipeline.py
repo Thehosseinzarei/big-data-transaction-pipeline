@@ -35,6 +35,42 @@ VALID_CATEGORIES = {
 VALID_CHANNELS = {"card", "mobile", "online", "atm", "branch"}
 
 
+def parse_amounts(series: pd.Series) -> pd.Series:
+    """Parse amounts that may arrive as formatted text.
+
+    Raw extracts sometimes carry amounts like "€1,234.56", "1.234,56"
+    or "1 234,56" instead of plain numbers; pd.to_numeric alone would
+    turn those into NaN and the rows would be dropped as missing.
+    A lone comma followed by 1-2 digits is a decimal comma, otherwise
+    commas/dots are thousands separators. Anything still unparseable
+    becomes NaN and is counted by the caller as a missing amount.
+    """
+    if pd.api.types.is_numeric_dtype(series):
+        return pd.to_numeric(series, errors="coerce")
+
+    def clean(value) -> str:
+        if pd.isna(value):
+            return ""
+        text = str(value).strip().replace("\u00a0", " ").replace(" ", "")
+        text = text.replace("€", "").replace("$", "")
+        if text.upper().endswith("EUR"):
+            text = text[:-3]
+        if "," in text and "." in text:
+            if text.rfind(",") > text.rfind("."):
+                text = text.replace(".", "").replace(",", ".")
+            else:
+                text = text.replace(",", "")
+        elif "," in text:
+            head, _, tail = text.rpartition(",")
+            if "," not in head and len(tail) in (1, 2):
+                text = text.replace(",", ".")
+            else:
+                text = text.replace(",", "")
+        return text
+
+    return pd.to_numeric(series.map(clean), errors="coerce")
+
+
 def clean_chunk(chunk: pd.DataFrame, stats: dict) -> pd.DataFrame:
     stats["rows_read"] += len(chunk)
 
@@ -44,7 +80,7 @@ def clean_chunk(chunk: pd.DataFrame, stats: dict) -> pd.DataFrame:
     chunk["merchant"] = chunk["merchant"].astype(str).str.strip()
     chunk["transaction_date"] = pd.to_datetime(
         chunk["transaction_date"], errors="coerce")
-    chunk["amount_eur"] = pd.to_numeric(chunk["amount_eur"], errors="coerce")
+    chunk["amount_eur"] = parse_amounts(chunk["amount_eur"])
 
     def drop(mask: pd.Series, reason: str) -> pd.DataFrame:
         stats[reason] += int(mask.sum())
