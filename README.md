@@ -12,7 +12,7 @@ financial-services data, rebuilt as a clean, reproducible project.
 | Stage | How |
 |---|---|
 | **Extract** | Reads the raw CSV in 50k-row chunks, so memory use stays constant no matter how large the file is |
-| **Transform** | Normalises category/channel casing and whitespace, parses dates and amounts, and validates every row against business rules |
+| **Transform** | Normalises category/channel/currency casing and whitespace, parses dates and amounts, and validates every row against business rules (non-EUR rows are rejected, never summed as euros) |
 | **Load** | Writes clean records into SQLite with indexes on date and category |
 | **Report** | Aggregates with SQL: monthly totals, category and channel breakdowns, top merchants, top customers |
 | **Visualise** | Monthly volume and category charts (matplotlib) |
@@ -70,7 +70,8 @@ python -m unittest discover -s tests
 ```
 
 Covers amount parsing (including formatted text like `€1,234.56` and
-`1.234,56`), every rejection reason in `clean_chunk`, de-duplication
+`1.234,56`), every rejection reason in `clean_chunk` (including a
+non-EUR currency row), de-duplication
 across chunk boundaries, and the monthly report totals.
 
 ## Tech

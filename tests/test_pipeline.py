@@ -26,7 +26,7 @@ def make_chunk(rows):
 def empty_stats():
     return {"rows_read": 0, "dropped_bad_date": 0,
             "dropped_missing_amount": 0, "dropped_missing_merchant": 0,
-            "dropped_bad_category": 0, "dropped_bad_channel": 0,
+            "dropped_bad_category": 0, "dropped_bad_channel": 0, "dropped_bad_currency": 0,
             "dropped_negative_amount": 0, "dropped_zero_amount": 0}
 
 
@@ -60,20 +60,26 @@ class TestCleanChunk(unittest.TestCase):
             (8, 10, "2025-01-05", "groceries", "Market", "card", 0, "EUR"),
             # Negative salary (a reversal) is legitimate and must survive.
             (9, 10, "2025-01-31", "salary", "Employer", "online", -100, "EUR"),
+            # A dollar row must not be summed as euros downstream.
+            (10, 10, "2025-01-05", "groceries", "Market", "card", 10, "USD"),
+            # Currency casing/whitespace is normalised, not rejected.
+            (11, 10, "2025-01-06", "groceries", "Market", "card", 5, " eur "),
         ])
         stats = empty_stats()
         clean = clean_chunk(chunk, stats)
 
-        self.assertEqual(list(clean["transaction_id"]), [1, 9])
+        self.assertEqual(list(clean["transaction_id"]), [1, 9, 11])
         self.assertEqual(clean.iloc[0]["category"], "groceries")
         self.assertEqual(clean.iloc[0]["channel"], "card")
         self.assertEqual(clean.iloc[0]["merchant"], "Market")
         self.assertEqual(clean.iloc[0]["amount_eur"], 25.50)
         self.assertEqual(clean.iloc[0]["transaction_date"], "2025-01-05")
-        self.assertEqual(stats["rows_read"], 9)
+        self.assertEqual(list(clean["currency"]), ["EUR", "EUR", "EUR"])
+        self.assertEqual(stats["rows_read"], 11)
         for reason in ("dropped_bad_date", "dropped_missing_amount",
                        "dropped_missing_merchant", "dropped_bad_category",
-                       "dropped_bad_channel", "dropped_negative_amount",
+                       "dropped_bad_channel", "dropped_bad_currency",
+                       "dropped_negative_amount",
                        "dropped_zero_amount"):
             self.assertEqual(stats[reason], 1, reason)
 

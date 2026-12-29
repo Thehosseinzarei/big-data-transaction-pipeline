@@ -78,6 +78,7 @@ def clean_chunk(chunk: pd.DataFrame, stats: dict) -> pd.DataFrame:
     chunk["category"] = chunk["category"].astype(str).str.strip().str.lower()
     chunk["channel"] = chunk["channel"].astype(str).str.strip().str.lower()
     chunk["merchant"] = chunk["merchant"].astype(str).str.strip()
+    chunk["currency"] = chunk["currency"].astype(str).str.strip().str.upper()
     chunk["transaction_date"] = pd.to_datetime(
         chunk["transaction_date"], errors="coerce")
     chunk["amount_eur"] = parse_amounts(chunk["amount_eur"])
@@ -94,6 +95,9 @@ def clean_chunk(chunk: pd.DataFrame, stats: dict) -> pd.DataFrame:
                  "dropped_bad_category")
     chunk = drop(~chunk["channel"].isin(VALID_CHANNELS),
                  "dropped_bad_channel")
+    # Amounts are summed as euros everywhere downstream, so a row in
+    # another currency must never slip through and be counted as EUR.
+    chunk = drop(chunk["currency"] != "EUR", "dropped_bad_currency")
     # Negative amounts are only legitimate as salary reversals in this feed;
     # treat every other negative as a data error.
     chunk = drop((chunk["amount_eur"] < 0) & (chunk["category"] != "salary"),
@@ -111,6 +115,7 @@ def run(input_csv: Path, db_path: Path, out_dir: Path,
     stats = {"rows_read": 0, "dropped_bad_date": 0,
              "dropped_missing_amount": 0, "dropped_missing_merchant": 0,
              "dropped_bad_category": 0, "dropped_bad_channel": 0,
+             "dropped_bad_currency": 0,
              "dropped_negative_amount": 0, "dropped_zero_amount": 0,
              "duplicates_removed": 0, "rows_loaded": 0}
 
